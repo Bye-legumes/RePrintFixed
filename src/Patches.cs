@@ -38,6 +38,8 @@ namespace RePrintFixed
             AccessTools.FieldRefAccess<CharacterContainer, DropDown>("modelDropDown");
         private static readonly AccessTools.FieldRef<CharacterContainer, DropDown> ArchetypeDropDown =
             AccessTools.FieldRefAccess<CharacterContainer, DropDown>("archetypeDropDown");
+        private static readonly AccessTools.FieldRef<CharacterContainer, Image> SelectedModelIcon =
+            AccessTools.FieldRefAccess<CharacterContainer, Image>("selectedModelIcon");
         private static readonly AccessTools.FieldRef<CharacterContainer, KButton> CharacterReshuffleButton =
             AccessTools.FieldRefAccess<CharacterContainer, KButton>("reshuffleButton");
         private static readonly AccessTools.FieldRef<CarePackageContainer, KButton> CarePackageReshuffleButton =
@@ -158,11 +160,21 @@ namespace RePrintFixed
                 }
             }
 
-            // On the printing pod card prefab the archetype picker sits under the reshuffle button's icon, where it
-            // can't be clicked. Move it next to the Standard/Bionic picker (or beside reshuffle if that is hidden).
             DropDown archetype = ArchetypeDropDown(c);
             DropDown model = ModelDropDown(c);
             KButton reshuffle = CharacterReshuffleButton(c);
+            RectTransform modelIcon = ModelIconRect(c);
+
+            // The printing pod card prefab points both pickers' list alignment at some other element of the card, so
+            // the lists opened ~400px below their buttons. Open them right under the button that was clicked.
+            if (archetype != null)
+                archetype.dropdownAlignmentTarget = archetype.rectTransform();
+            if (model != null)
+                model.dropdownAlignmentTarget = modelIcon != null ? modelIcon : model.rectTransform();
+
+            // On the printing pod card prefab the archetype picker sits under the reshuffle button's icon, where it
+            // can't be clicked. Move it just left of the Standard/Bionic icon (or beside reshuffle if that is hidden).
+            // (The model picker's parent group is much wider than what is drawn, so anchor on the icon itself.)
             if (archetype != null)
             {
                 var le = archetype.GetComponent<LayoutElement>();
@@ -170,11 +182,17 @@ namespace RePrintFixed
                     le = archetype.gameObject.AddComponent<LayoutElement>();
                 le.ignoreLayout = true;
                 var snap = archetype.gameObject.AddComponent<SnapBeside>();
-                snap.anchor = model != null ? model.transform.parent as RectTransform : null;
+                snap.anchor = modelIcon != null ? modelIcon : model?.rectTransform();
                 snap.fallbackAnchor = reshuffle != null ? reshuffle.rectTransform() : null;
                 snap.leftOf = true;
                 archetype.transform.SetAsLastSibling();
             }
+        }
+
+        private static RectTransform ModelIconRect(CharacterContainer c)
+        {
+            Image icon = SelectedModelIcon(c);
+            return icon != null ? icon.rectTransform : null;
         }
 
         private static void AddToggleButton(ImmigrantScreen screen, ITelepadDeliverableContainer container)
@@ -227,8 +245,11 @@ namespace RePrintFixed
                 DropDown model = ModelDropDown(cc);
                 if (archetype != null)
                     rowFitter.avoid.Add(archetype.rectTransform());
-                if (model != null && model.transform.parent is RectTransform modelGroup)
-                    rowFitter.avoid.Add(modelGroup);
+                if (model != null)
+                    rowFitter.avoid.Add(model.rectTransform());
+                RectTransform modelIcon = ModelIconRect(cc);
+                if (modelIcon != null)
+                    rowFitter.avoid.Add(modelIcon);
             }
             else
             {
