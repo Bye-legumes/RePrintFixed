@@ -406,6 +406,17 @@ namespace RePrintFixed
         /// On the printing pod that test can misfire and close the list before the entry's click lands, so the
         /// Standard/Bionic choice "does nothing". Ask Unity directly whether the press is inside the list.
         /// </summary>
+        internal static bool IsPressOnOpenButton(DropDown dd)
+        {
+            var screen = ImmigrantScreen.instance;
+            if (screen == null || dd.openButton == null || !dd.transform.IsChildOf(screen.transform))
+                return false;
+            var rt = dd.openButton.rectTransform();
+            Canvas canvas = rt.GetComponentInParent<Canvas>();
+            Camera cam = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.rootCanvas.worldCamera : null;
+            return RectTransformUtility.RectangleContainsScreenPoint(rt, Input.mousePosition, cam);
+        }
+
         internal static bool IsPressInsideOpenList(DropDown dd)
         {
             var screen = ImmigrantScreen.instance;
@@ -489,7 +500,10 @@ namespace RePrintFixed
     {
         private static bool Prefix(DropDown __instance)
         {
-            if (__instance.open && Input.GetMouseButtonDown(0) && PrintingPod.IsPressInsideOpenList(__instance))
+            // A press on the list, or on the dropdown's own button (whose click then closes it), must not be treated
+            // as a press outside: otherwise the list closes on press and the button's click reopens it.
+            if (__instance.open && Input.GetMouseButtonDown(0)
+                && (PrintingPod.IsPressInsideOpenList(__instance) || PrintingPod.IsPressOnOpenButton(__instance)))
                 return false;
             return true;
         }
@@ -508,9 +522,56 @@ namespace RePrintFixed
             if (screen == null || !__instance.transform.IsChildOf(screen.transform))
                 return;
             var sr = __instance.scrollRect;
-            Debug.Log($"[RePrintFixed] dropdown open: {__instance.name} card={__instance.GetComponentInParent<KMonoBehaviour>()?.name} " +
-                      $"popupParent={sr?.transform.parent?.name} popupActive={sr?.activeInHierarchy} popupPos={sr?.transform.position} " +
-                      $"rows={__instance.contentContainer?.childCount} siblingIndex={sr?.transform.GetSiblingIndex()}/{sr?.transform.parent?.childCount}");
+            if (sr == null)
+                return;
+
+            // Collect what could hide the list before forcing it visible (for the log).
+            var info = new System.Text.StringBuilder();
+            Transform t = sr.transform;
+            info.Append($"localPos={t.localPosition} lossyScale={t.lossyScale}");
+            foreach (var cv in sr.GetComponentsInChildren<Canvas>(true))
+                info.Append($" canvas[{cv.name} override={cv.overrideSorting} order={cv.sortingOrder} layer={cv.sortingLayerName}]");
+            foreach (var cg in sr.GetComponentsInParent<CanvasGroup>(true))
+                info.Append($" groupUp[{cg.name} a={cg.alpha}]");
+            foreach (var cg in sr.GetComponentsInChildren<CanvasGroup>(true))
+                info.Append($" group[{cg.name} a={cg.alpha}]");
+
+            // Force the list to draw on top of the printing pod, fully opaque.
+            t.SetAsLastSibling();
+            Vector3 lp = t.localPosition;
+            if (lp.z != 0f)
+                t.localPosition = new Vector3(lp.x, lp.y, 0f);
+            foreach (var cv in sr.GetComponentsInChildren<Canvas>(true))
+                cv.overrideSorting = false;
+            foreach (var cg in sr.GetComponentsInChildren<CanvasGroup>(true))
+            {
+                cg.alpha = 1f;
+                cg.blocksRaycasts = true;
+                cg.interactable = true;
+            }
+
+            // Like Unity's own Dropdown: give the list its own canvas sorted above everything on the printing pod
+            // (duplicant portraits are drawn on override-sorted canvases that would otherwise cover it).
+            int top = 0;
+            Canvas root = screen.GetComponentInParent<Canvas>()?.rootCanvas;
+            if (root != null)
+                top = root.sortingOrder;
+            foreach (var cv in screen.GetComponentsInChildren<Canvas>(true))
+                if (cv.overrideSorting && cv.gameObject != sr)
+                    top = Mathf.Max(top, cv.sortingOrder);
+            Canvas listCanvas = sr.GetComponent<Canvas>();
+            if (listCanvas == null)
+                listCanvas = sr.AddComponent<Canvas>();
+            listCanvas.overrideSorting = true;
+            if (root != null)
+                listCanvas.sortingLayerID = root.sortingLayerID;
+            listCanvas.sortingOrder = top + 10;
+            if (sr.GetComponent<GraphicRaycaster>() == null)
+                sr.AddComponent<GraphicRaycaster>();
+            info.Append($" -> listOrder={listCanvas.sortingOrder}");
+
+            Debug.Log($"[RePrintFixed] dropdown open: {__instance.name} popupParent={t.parent?.name} popupActive={sr.activeInHierarchy} " +
+                      $"popupPos={t.position} rows={__instance.contentContainer?.childCount} {info}");
         }
     }
 
