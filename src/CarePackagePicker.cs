@@ -41,6 +41,8 @@ namespace RePrintFixed
         /// <summary>When set, Immigration.RandomCarePackage returns this instead of rolling.</summary>
         internal static CarePackageInfo ForcedPackage;
 
+        internal const string PickerName = "RePrintFixed_PackagePicker";
+
         private static bool loggedLayout;
 
         internal static void Attach(ImmigrantScreen screen, CharacterContainer dupePrefab, CarePackageContainer card, KButton cardReshuffle,
@@ -54,7 +56,7 @@ namespace RePrintFixed
 
                 Transform parent = cardReshuffle.transform.parent;
                 GameObject go = Util.KInstantiateUI(template.gameObject, parent.gameObject, true);
-                go.name = "RePrintFixed_PackagePicker";
+                go.name = PickerName;
                 DropDown dd = go.GetComponent<DropDown>();
                 if (dd == null || dd.openButton == null || dd.scrollRect == null || dd.contentContainer == null || dd.rowEntryPrefab == null
                     || !dd.openButton.transform.IsChildOf(go.transform) || !dd.scrollRect.transform.IsChildOf(go.transform))
@@ -113,46 +115,49 @@ namespace RePrintFixed
             var reshuffleRt = cardReshuffle.rectTransform();
             KButton dupeReshuffle = CharacterReshuffleButton(dupePrefab);
 
+            var templateRt = template.rectTransform();
+            var dupeReshuffleRt = dupeReshuffle != null ? dupeReshuffle.rectTransform() : null;
+
             if (!loggedLayout)
             {
                 loggedLayout = true;
                 Debug.Log($"[RePrintFixed] picker layout: cardParent={parent.name} group={(group != null ? group.GetType().Name : "none")} " +
-                          $"templateParent={template.transform.parent?.name} dupeReshuffleParent={dupeReshuffle?.transform.parent?.name} " +
-                          $"reshuffle anchors={reshuffleRt.anchorMin}/{reshuffleRt.anchorMax} pos={reshuffleRt.anchoredPosition} size={reshuffleRt.sizeDelta}");
+                          $"reshuffle anchors={reshuffleRt.anchorMin}/{reshuffleRt.anchorMax} pivot={reshuffleRt.pivot} pos={reshuffleRt.anchoredPosition} size={reshuffleRt.sizeDelta} | " +
+                          $"template parent={templateRt.parent?.name} anchors={templateRt.anchorMin}/{templateRt.anchorMax} pivot={templateRt.pivot} pos={templateRt.anchoredPosition} size={templateRt.sizeDelta} | " +
+                          (dupeReshuffleRt != null ? $"dupeReshuffle parent={dupeReshuffleRt.parent?.name} anchors={dupeReshuffleRt.anchorMin}/{dupeReshuffleRt.anchorMax} pivot={dupeReshuffleRt.pivot} pos={dupeReshuffleRt.anchoredPosition} size={dupeReshuffleRt.sizeDelta}" : "dupeReshuffle=null"));
             }
 
-            if (group != null && group.enabled)
-            {
-                go.transform.SetSiblingIndex(cardReshuffle.transform.GetSiblingIndex());
-                return;
-            }
-
+            // The reshuffle button floats above the card (outside the card's layout group); do the same.
             var le = go.GetComponent<LayoutElement>();
             if (le == null)
                 le = go.AddComponent<LayoutElement>();
             le.ignoreLayout = true;
 
-            var templateRt = template.rectTransform();
             Vector2 size = templateRt.sizeDelta;
             if (size.x <= 1f || size.y <= 1f)
-                size = new Vector2(Mathf.Max(reshuffleRt.rect.width, 32f), Mathf.Max(reshuffleRt.rect.height, 32f));
-
-            rt.anchorMin = reshuffleRt.anchorMin;
-            rt.anchorMax = reshuffleRt.anchorMax;
-            rt.pivot = reshuffleRt.pivot;
+                size = new Vector2(Mathf.Max(reshuffleRt.sizeDelta.y, 32f), Mathf.Max(reshuffleRt.sizeDelta.y, 32f));
             rt.sizeDelta = size;
 
-            var dupeReshuffleRt = dupeReshuffle != null ? dupeReshuffle.rectTransform() : null;
             if (dupeReshuffleRt != null && dupeReshuffleRt.parent == templateRt.parent
-                && dupeReshuffleRt.anchorMin == templateRt.anchorMin && dupeReshuffleRt.anchorMax == templateRt.anchorMax)
+                && dupeReshuffleRt.anchorMin == templateRt.anchorMin && dupeReshuffleRt.anchorMax == templateRt.anchorMax
+                && dupeReshuffleRt.anchorMin == reshuffleRt.anchorMin && dupeReshuffleRt.anchorMax == reshuffleRt.anchorMax)
             {
-                // Same offset as on the duplicant card.
+                // Same spot relative to the reshuffle button as the archetype picker on a duplicant card.
+                rt.anchorMin = templateRt.anchorMin;
+                rt.anchorMax = templateRt.anchorMax;
+                rt.pivot = templateRt.pivot;
                 rt.anchoredPosition = reshuffleRt.anchoredPosition + (templateRt.anchoredPosition - dupeReshuffleRt.anchoredPosition);
             }
             else
             {
+                rt.anchorMin = reshuffleRt.anchorMin;
+                rt.anchorMax = reshuffleRt.anchorMax;
+                rt.pivot = reshuffleRt.pivot;
                 // Fallback: directly to the left of the reshuffle button.
-                rt.anchoredPosition = reshuffleRt.anchoredPosition - new Vector2(reshuffleRt.rect.width * 0.5f + size.x * 0.5f + 4f, 0f);
+                float px = reshuffleRt.pivot.x;
+                float reshuffleLeft = reshuffleRt.anchoredPosition.x - px * reshuffleRt.sizeDelta.x;
+                float pickerRight = reshuffleLeft - 4f;
+                rt.anchoredPosition = new Vector2(pickerRight - (1f - px) * size.x, reshuffleRt.anchoredPosition.y);
             }
         }
 

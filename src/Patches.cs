@@ -38,6 +38,8 @@ namespace RePrintFixed
             AccessTools.FieldRefAccess<CharacterContainer, DropDown>("modelDropDown");
         private static readonly AccessTools.FieldRef<CharacterContainer, DropDown> ArchetypeDropDown =
             AccessTools.FieldRefAccess<CharacterContainer, DropDown>("archetypeDropDown");
+        private static readonly AccessTools.FieldRef<CharacterContainer, KButton> CharacterReshuffleButton =
+            AccessTools.FieldRefAccess<CharacterContainer, KButton>("reshuffleButton");
         private static readonly AccessTools.FieldRef<CarePackageContainer, KButton> CarePackageReshuffleButton =
             AccessTools.FieldRefAccess<CarePackageContainer, KButton>("reshuffleButton");
         private static readonly MethodInfo CarePackageReshuffle =
@@ -176,23 +178,72 @@ namespace RePrintFixed
             if (fitter != null)
                 fitter.enabled = false;
 
-            // Sit just above the card, centered.
-            var rt = btn.rectTransform();
-            rt.anchorMin = new Vector2(0.5f, 1f);
-            rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 0f);
-            rt.anchoredPosition = new Vector2(0f, 6f);
-            rt.sizeDelta = new Vector2(190f, 34f);
-
+            // Same row as the card's reshuffle button (which sits above the card's top-right corner), but on the left;
+            // TopRowFitter shrinks it so it never runs into the reshuffle button or the pickers next to it.
             bool isDupe = container is CharacterContainer;
+            KButton reshuffle = isDupe ? CharacterReshuffleButton((CharacterContainer)container) : CarePackageReshuffleButton((CarePackageContainer)container);
+            var rt = btn.rectTransform();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            if (reshuffle != null)
+            {
+                var r = reshuffle.rectTransform();
+                rt.pivot = new Vector2(0f, r.pivot.y);
+                rt.anchoredPosition = new Vector2(0f, r.anchoredPosition.y);
+                rt.sizeDelta = new Vector2(120f, Mathf.Max(r.sizeDelta.y, 24f));
+            }
+            else
+            {
+                rt.pivot = new Vector2(0f, 0f);
+                rt.anchoredPosition = new Vector2(0f, 6f);
+                rt.sizeDelta = new Vector2(120f, 32f);
+            }
+
+            var rowFitter = btn.gameObject.AddComponent<TopRowFitter>();
+            rowFitter.card = host.rectTransform();
+            if (reshuffle != null)
+                rowFitter.avoid.Add(reshuffle.rectTransform());
+            if (container is CharacterContainer cc)
+            {
+                DropDown archetype = ArchetypeDropDown(cc);
+                DropDown model = ModelDropDown(cc);
+                if (archetype != null)
+                    rowFitter.avoid.Add(archetype.rectTransform());
+                if (model != null && model.transform.parent is RectTransform modelGroup)
+                    rowFitter.avoid.Add(modelGroup);
+            }
+            else
+            {
+                var picker = host.transform.Find(CarePackagePicker.PickerName);
+                if (picker is RectTransform pickerRt)
+                    rowFitter.avoid.Add(pickerRt);
+            }
+
             var label = btn.GetComponentInChildren<LocText>();
             if (label != null)
-                label.text = isDupe ? STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TEXT : STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TEXT;
+                SetFixedText(label, isDupe ? STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TEXT : STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TEXT, autoSize: true);
             var tooltip = btn.GetComponent<ToolTip>();
             if (tooltip != null)
                 tooltip.SetSimpleTooltip(isDupe ? STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TOOLTIP : STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TOOLTIP);
 
             btn.onClick += () => SwapSlot(screen, container);
+        }
+
+        /// <summary>
+        /// Buttons cloned from "Reject All" carry its LocText key; if the clone wakes up later (the screen is still
+        /// hidden when the cards are built) LocText.Awake re-applies the key and the label turns back into "Reject All".
+        /// </summary>
+        private static void SetFixedText(LocText label, string text, bool autoSize)
+        {
+            label.key = "";
+            label.text = text;
+            if (autoSize)
+            {
+                label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                label.fontSizeMax = label.fontSize;
+                label.fontSizeMin = Mathf.Min(10f, label.fontSize);
+                label.enableAutoSizing = true;
+            }
         }
 
         private static void SwapSlot(ImmigrantScreen screen, ITelepadDeliverableContainer old)
@@ -274,7 +325,7 @@ namespace RePrintFixed
             btn.transform.SetAsFirstSibling();
             var label = btn.GetComponentInChildren<LocText>();
             if (label != null)
-                label.text = STRINGS.UI.IMMIGRANTSCREEN.RESHUFFLEALLBTN.TEXT;
+                SetFixedText(label, STRINGS.UI.IMMIGRANTSCREEN.RESHUFFLEALLBTN.TEXT, autoSize: false);
             KImage image = btn.GetComponent<KImage>();
             KImage proceedImage = proceedButton.GetComponent<KImage>();
             if (image != null && proceedImage != null)
