@@ -174,8 +174,21 @@ namespace RePrintFixed
                 r.anchorMin = new Vector2(0f, 1f);
                 r.anchorMax = new Vector2(0f, 1f);
                 r.pivot = new Vector2(0f, pivot.y);
-                r.sizeDelta = new Vector2(Mathf.Min(size.x, 90f), size.y);
+                r.sizeDelta = new Vector2(Mathf.Min(size.x, 64f), size.y);
                 r.anchoredPosition = new Vector2(0f, pos.y);
+
+                // The label was laid out for the 120px button (pinned to its right side); make it fill and center.
+                foreach (var label in reshuffle.GetComponentsInChildren<LocText>(true))
+                {
+                    var lrt = label.rectTransform;
+                    lrt.anchorMin = Vector2.zero;
+                    lrt.anchorMax = Vector2.one;
+                    lrt.pivot = new Vector2(0.5f, 0.5f);
+                    lrt.offsetMin = Vector2.zero;
+                    lrt.offsetMax = Vector2.zero;
+                    label.alignment = TMPro.TextAlignmentOptions.Center;
+                    label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                }
             }
 
             // The printing pod card prefab points both pickers' list alignment at some other element of the card, so
