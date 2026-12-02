@@ -8,6 +8,8 @@
 - Bionic archetypes now get a matching starting booster. In vanilla, Research, Hauling, Tidying and Piloting had no
   starting booster, so a Bionic with one of these interests got a random booster instead (for example Piloting gave
   Digging). This also affects the new-game screen. Bionics without an interest can now roll these boosters too.
+  The trait name and description for these boosters are built from the booster's own localized strings, so they
+  no longer show MISSING.STRINGS.
 
 ## 1.6.0
 
