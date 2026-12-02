@@ -97,7 +97,9 @@ namespace RePrintFixed
         {
             // Every container subscribes its own Reshuffle(bool) to this event in SetController.
             // Duplicant containers keep their chosen model (Standard / Bionic) and archetype.
-            screen.OnReshuffleEvent?.Invoke(false);
+            // is_starter = true matches the per-card reshuffle button and the dropdowns (vanilla passes true there),
+            // so every manual reroll generates duplicants the same way. Care packages ignore the flag.
+            screen.OnReshuffleEvent?.Invoke(true);
         }
 
         private static ITelepadDeliverableContainer CreateContainer(ImmigrantScreen screen, bool dupe)
