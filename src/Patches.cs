@@ -116,6 +116,7 @@ namespace RePrintFixed
                 c.SetReshufflingState(true);
                 FixDropDowns(screen, c);
                 AddToggleButton(screen, c);
+                SetupRow(c, c.gameObject);
                 return c;
             }
             else
@@ -129,7 +130,66 @@ namespace RePrintFixed
                     reshuffle.onClick += () => ReshuffleCarePackage(p);
                 CarePackagePicker.Attach(screen, ContainerPrefab(screen), p, reshuffle, ReshuffleCarePackage);
                 AddToggleButton(screen, p);
+                SetupRow(p, p.gameObject);
                 return p;
+            }
+        }
+
+        /// <summary>Make the control row above a card fit inside the card's magenta header strip.</summary>
+        private static void SetupRow(ITelepadDeliverableContainer container, GameObject host)
+        {
+            var aligner = host.AddComponent<RowAligner>();
+            aligner.card = host.rectTransform();
+            float h = RowAligner.TargetHeight;
+
+            // Slot switch: text button, just make it shorter.
+            if (host.transform.Find(ToggleButtonName) is RectTransform toggle)
+            {
+                toggle.sizeDelta = new Vector2(toggle.sizeDelta.x, h);
+                aligner.Add(toggle);
+            }
+
+            if (container is CharacterContainer c)
+            {
+                KButton reshuffle = CharacterReshuffleButton(c);
+                if (reshuffle != null)
+                {
+                    var r = reshuffle.rectTransform();
+                    r.sizeDelta = new Vector2(r.sizeDelta.x, h); // label already stretched + centered
+                    aligner.Add(r);
+                }
+                DropDown model = ModelDropDown(c);
+                RectTransform icon = ModelIconRect(c);
+                if (model != null && model.transform.parent is RectTransform group)
+                    aligner.Add(group, icon != null ? icon : model.rectTransform(), scale: true);
+                DropDown archetype = ArchetypeDropDown(c);
+                if (archetype != null)
+                {
+                    // Positioned by SnapBeside next to the model icon; only shrink it.
+                    var a = archetype.rectTransform();
+                    float sy = a.sizeDelta.y > 0f ? a.sizeDelta.y : 32f;
+                    if (sy > h)
+                        a.localScale *= h / sy;
+                }
+            }
+            else if (container is CarePackageContainer p)
+            {
+                KButton reshuffle = CarePackageReshuffleButton(p);
+                if (reshuffle != null)
+                    aligner.Add(reshuffle.rectTransform(), scale: true);
+                if (host.transform.Find(CarePackagePicker.PickerName) is RectTransform picker)
+                {
+                    float sy = picker.sizeDelta.y > 0f ? picker.sizeDelta.y : 32f;
+                    if (sy > h)
+                        picker.localScale *= h / sy;
+                    // The reshuffle button shrinks toward its right edge; keep the picker right next to it.
+                    if (reshuffle != null)
+                    {
+                        var snap = picker.gameObject.AddComponent<SnapBeside>();
+                        snap.anchor = reshuffle.rectTransform();
+                        snap.leftOf = true;
+                    }
+                }
             }
         }
 
