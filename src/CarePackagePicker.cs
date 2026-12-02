@@ -138,27 +138,16 @@ namespace RePrintFixed
                 size = new Vector2(Mathf.Max(reshuffleRt.sizeDelta.y, 32f), Mathf.Max(reshuffleRt.sizeDelta.y, 32f));
             rt.sizeDelta = size;
 
-            if (dupeReshuffleRt != null && dupeReshuffleRt.parent == templateRt.parent
-                && dupeReshuffleRt.anchorMin == templateRt.anchorMin && dupeReshuffleRt.anchorMax == templateRt.anchorMax
-                && dupeReshuffleRt.anchorMin == reshuffleRt.anchorMin && dupeReshuffleRt.anchorMax == reshuffleRt.anchorMax)
-            {
-                // Same spot relative to the reshuffle button as the archetype picker on a duplicant card.
-                rt.anchorMin = templateRt.anchorMin;
-                rt.anchorMax = templateRt.anchorMax;
-                rt.pivot = templateRt.pivot;
-                rt.anchoredPosition = reshuffleRt.anchoredPosition + (templateRt.anchoredPosition - dupeReshuffleRt.anchoredPosition);
-            }
-            else
-            {
-                rt.anchorMin = reshuffleRt.anchorMin;
-                rt.anchorMax = reshuffleRt.anchorMax;
-                rt.pivot = reshuffleRt.pivot;
-                // Fallback: directly to the left of the reshuffle button.
-                float px = reshuffleRt.pivot.x;
-                float reshuffleLeft = reshuffleRt.anchoredPosition.x - px * reshuffleRt.sizeDelta.x;
-                float pickerRight = reshuffleLeft - 4f;
-                rt.anchoredPosition = new Vector2(pickerRight - (1f - px) * size.x, reshuffleRt.anchoredPosition.y);
-            }
+            // Directly to the left of the reshuffle button, vertically centered on it. (The care package card's
+            // reshuffle row is laid out differently from the duplicant card's, so mirroring that card doesn't work.)
+            rt.anchorMin = reshuffleRt.anchorMin;
+            rt.anchorMax = reshuffleRt.anchorMax;
+            rt.pivot = new Vector2(reshuffleRt.pivot.x, 0.5f);
+            float px = reshuffleRt.pivot.x;
+            float reshuffleLeft = reshuffleRt.anchoredPosition.x - px * reshuffleRt.sizeDelta.x;
+            float reshuffleCenterY = reshuffleRt.anchoredPosition.y + (0.5f - reshuffleRt.pivot.y) * reshuffleRt.sizeDelta.y;
+            float pickerRight = reshuffleLeft - 4f;
+            rt.anchoredPosition = new Vector2(pickerRight - (1f - px) * size.x, reshuffleCenterY);
         }
 
         private static List<IListableOption> BuildOptions()

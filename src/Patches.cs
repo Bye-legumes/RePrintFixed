@@ -157,6 +157,24 @@ namespace RePrintFixed
                     le.ignoreLayout = true;
                 }
             }
+
+            // On the printing pod card prefab the archetype picker sits under the reshuffle button's icon, where it
+            // can't be clicked. Move it next to the Standard/Bionic picker (or beside reshuffle if that is hidden).
+            DropDown archetype = ArchetypeDropDown(c);
+            DropDown model = ModelDropDown(c);
+            KButton reshuffle = CharacterReshuffleButton(c);
+            if (archetype != null)
+            {
+                var le = archetype.GetComponent<LayoutElement>();
+                if (le == null)
+                    le = archetype.gameObject.AddComponent<LayoutElement>();
+                le.ignoreLayout = true;
+                var snap = archetype.gameObject.AddComponent<SnapBeside>();
+                snap.anchor = model != null ? model.transform.parent as RectTransform : null;
+                snap.fallbackAnchor = reshuffle != null ? reshuffle.rectTransform() : null;
+                snap.leftOf = true;
+                archetype.transform.SetAsLastSibling();
+            }
         }
 
         private static void AddToggleButton(ImmigrantScreen screen, ITelepadDeliverableContainer container)
@@ -188,9 +206,9 @@ namespace RePrintFixed
             if (reshuffle != null)
             {
                 var r = reshuffle.rectTransform();
-                rt.pivot = new Vector2(0f, r.pivot.y);
-                rt.anchoredPosition = new Vector2(0f, r.anchoredPosition.y);
-                rt.sizeDelta = new Vector2(120f, Mathf.Max(r.sizeDelta.y, 24f));
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.anchoredPosition = new Vector2(0f, r.anchoredPosition.y + (0.5f - r.pivot.y) * r.sizeDelta.y);
+                rt.sizeDelta = new Vector2(120f, 32f);
             }
             else
             {
@@ -241,7 +259,7 @@ namespace RePrintFixed
             {
                 label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
                 label.fontSizeMax = label.fontSize;
-                label.fontSizeMin = Mathf.Min(10f, label.fontSize);
+                label.fontSizeMin = Mathf.Min(8f, label.fontSize);
                 label.enableAutoSizing = true;
             }
         }
@@ -410,6 +428,37 @@ namespace RePrintFixed
             if (__instance.open && Input.GetMouseButtonDown(0) && PrintingPod.IsPressInsideOpenList(__instance))
                 return false;
             return true;
+        }
+    }
+}
+
+namespace RePrintFixed
+{
+    /// <summary>Diagnostics for printing pod dropdowns (written to Player.log).</summary>
+    [HarmonyPatch(typeof(DropDown), nameof(DropDown.Open))]
+    internal static class DropDown_Open_Patch
+    {
+        private static void Postfix(DropDown __instance)
+        {
+            var screen = ImmigrantScreen.instance;
+            if (screen == null || !__instance.transform.IsChildOf(screen.transform))
+                return;
+            var sr = __instance.scrollRect;
+            Debug.Log($"[RePrintFixed] dropdown open: {__instance.name} card={__instance.GetComponentInParent<KMonoBehaviour>()?.name} " +
+                      $"popupParent={sr?.transform.parent?.name} popupActive={sr?.activeInHierarchy} popupPos={sr?.transform.position} " +
+                      $"rows={__instance.contentContainer?.childCount} siblingIndex={sr?.transform.GetSiblingIndex()}/{sr?.transform.parent?.childCount}");
+        }
+    }
+
+    [HarmonyPatch(typeof(DropDown), nameof(DropDown.Close))]
+    internal static class DropDown_Close_Patch
+    {
+        private static void Prefix(DropDown __instance)
+        {
+            var screen = ImmigrantScreen.instance;
+            if (!__instance.open || screen == null || !__instance.transform.IsChildOf(screen.transform))
+                return;
+            Debug.Log($"[RePrintFixed] dropdown close: {__instance.name} frame={Time.frameCount} mouseDown={Input.GetMouseButtonDown(0)}");
         }
     }
 }
