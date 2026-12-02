@@ -165,6 +165,19 @@ namespace RePrintFixed
             KButton reshuffle = CharacterReshuffleButton(c);
             RectTransform modelIcon = ModelIconRect(c);
 
+            // Narrower reshuffle button pinned to the card's left edge, leaving the middle of the row for the
+            // Duplicant/Item switch.
+            if (reshuffle != null)
+            {
+                var r = reshuffle.rectTransform();
+                Vector2 pos = r.anchoredPosition, size = r.sizeDelta, pivot = r.pivot;
+                r.anchorMin = new Vector2(0f, 1f);
+                r.anchorMax = new Vector2(0f, 1f);
+                r.pivot = new Vector2(0f, pivot.y);
+                r.sizeDelta = new Vector2(Mathf.Min(size.x, 90f), size.y);
+                r.anchoredPosition = new Vector2(0f, pos.y);
+            }
+
             // The printing pod card prefab points both pickers' list alignment at some other element of the card, so
             // the lists opened ~400px below their buttons. Open them right under the button that was clicked.
             if (archetype != null)
@@ -392,7 +405,24 @@ namespace RePrintFixed
             Camera cam = null;
             if (canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
                 cam = canvas.rootCanvas.worldCamera;
-            return RectTransformUtility.RectangleContainsScreenPoint(rt, Input.mousePosition, cam);
+            Vector2 mouse = Input.mousePosition;
+            if (RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, cam))
+                return true;
+
+            // Rows can be taller than the list frame (the Standard/Bionic rows are), so rows near the bottom stick out
+            // of it. A press on any row counts as inside.
+            Transform content = dd.contentContainer;
+            if (content == null)
+                return false;
+            if (content is RectTransform contentRt && RectTransformUtility.RectangleContainsScreenPoint(contentRt, mouse, cam))
+                return true;
+            for (int i = 0; i < content.childCount; i++)
+            {
+                if (content.GetChild(i) is RectTransform row && row.gameObject.activeInHierarchy
+                    && RectTransformUtility.RectangleContainsScreenPoint(row, mouse, cam))
+                    return true;
+            }
+            return false;
         }
     }
 
@@ -479,7 +509,20 @@ namespace RePrintFixed
             var screen = ImmigrantScreen.instance;
             if (!__instance.open || screen == null || !__instance.transform.IsChildOf(screen.transform))
                 return;
-            Debug.Log($"[RePrintFixed] dropdown close: {__instance.name} frame={Time.frameCount} mouseDown={Input.GetMouseButtonDown(0)}");
+            var c = new Vector3[4];
+            string frame = "?", content = "?";
+            if (__instance.scrollRect != null)
+            {
+                __instance.scrollRect.rectTransform().GetWorldCorners(c);
+                frame = $"{c[0]}..{c[2]}";
+            }
+            if (__instance.contentContainer is RectTransform crt)
+            {
+                crt.GetWorldCorners(c);
+                content = $"{c[0]}..{c[2]}";
+            }
+            Debug.Log($"[RePrintFixed] dropdown close: {__instance.name} frame={Time.frameCount} mouseDown={Input.GetMouseButtonDown(0)} " +
+                      $"mouse={Input.mousePosition} listFrame={frame} rows={content}");
         }
     }
 }
