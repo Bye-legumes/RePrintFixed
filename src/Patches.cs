@@ -120,10 +120,17 @@ namespace RePrintFixed
                 // Vanilla never wires the care package reshuffle button; do it here (once per container).
                 KButton reshuffle = CarePackageReshuffleButton(p);
                 if (reshuffle != null)
-                    reshuffle.onClick += () => CarePackageReshuffle.Invoke(p, new object[] { false });
+                    reshuffle.onClick += () => ReshuffleCarePackage(p);
+                CarePackagePicker.Attach(screen, ContainerPrefab(screen), p, reshuffle, ReshuffleCarePackage);
                 AddToggleButton(screen, p);
                 return p;
             }
+        }
+
+        private static void ReshuffleCarePackage(CarePackageContainer p)
+        {
+            if (p != null)
+                CarePackageReshuffle.Invoke(p, new object[] { false });
         }
 
         /// <summary>

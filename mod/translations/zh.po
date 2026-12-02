@@ -27,3 +27,11 @@ msgstr "切换为复制人"
 msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TOOLTIP"
 msgid "Turn this slot into a Duplicant slot"
 msgstr "把这一栏改为复制人栏"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.PACKAGE_PICKER.TOOLTIP"
+msgid "Choose a specific care package"
+msgstr "选择指定的补给包"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.PACKAGE_PICKER.RANDOM"
+msgid "Random"
+msgstr "随机"

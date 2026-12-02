@@ -27,3 +27,11 @@ msgstr "Сменить на дупликанта"
 msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TOOLTIP"
 msgid "Turn this slot into a Duplicant slot"
 msgstr "Сделать эту ячейку ячейкой дупликанта"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.PACKAGE_PICKER.TOOLTIP"
+msgid "Choose a specific care package"
+msgstr "Выбрать конкретный набор"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.PACKAGE_PICKER.RANDOM"
+msgid "Random"
+msgstr "Случайно"

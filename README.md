@@ -11,6 +11,11 @@ An Oxygen Not Included mod for the Printing Pod. It is a fixed fork of
 - **Choose what each of the 4 slots offers.** Click *Switch to Item* / *Switch to Duplicant* above a card. The
   layout is remembered in `mods/config/RePrintFixed.slots.txt` (`D` = Duplicant, `I` = Item, default `DIDI`).
   When Care Packages are disabled in the world settings, all 4 slots are Duplicants and the switch buttons are hidden.
+- **Pick a specific care package.** Each Care Package card has a dropdown listing every package currently available
+  (same availability rules as the random roll). Pick one to put exactly that package on the card, or pick *Random*.
+- **Bionic interests get the matching booster.** In vanilla, Research, Hauling, Tidying and Piloting have no starting
+  booster, so a Bionic with one of these interests got a random booster instead. This fix also applies on the
+  new-game screen.
 - Reject skips the confirmation dialog (same as the original).
 - Translations: English, 简体中文, 한국어, Русский, Українська.
 

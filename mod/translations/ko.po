@@ -27,3 +27,11 @@ msgstr "복제체로 전환"
 msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TOOLTIP"
 msgid "Turn this slot into a Duplicant slot"
 msgstr "이 칸을 복제체 칸으로 바꿉니다"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.PACKAGE_PICKER.TOOLTIP"
+msgid "Choose a specific care package"
+msgstr "보급품을 직접 선택"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.PACKAGE_PICKER.RANDOM"
+msgid "Random"
+msgstr "무작위"

@@ -17,6 +17,12 @@ namespace RePrintFixed
                     public static LocString TOOLTIP = "Turn this slot into a Care Package slot";
                 }
 
+                public static class PACKAGE_PICKER
+                {
+                    public static LocString TOOLTIP = "Choose a specific care package";
+                    public static LocString RANDOM = "Random";
+                }
+
                 public static class TOGGLE_TO_DUPE
                 {
                     public static LocString TEXT = "Switch to Duplicant";
