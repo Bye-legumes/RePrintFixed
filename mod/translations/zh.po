@@ -1,0 +1,29 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: RePrintFixed\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Application: Oxygen Not Included\n"
+"POT Version: 2.0\n"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.RESHUFFLEALLBTN.TEXT"
+msgid "Reshuffle All"
+msgstr "全部刷新"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TEXT"
+msgid "Switch to Item"
+msgstr "切换为物品"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TOOLTIP"
+msgid "Turn this slot into a Care Package slot"
+msgstr "把这一栏改为物品（补给包）栏"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TEXT"
+msgid "Switch to Duplicant"
+msgstr "切换为复制人"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TOOLTIP"
+msgid "Turn this slot into a Duplicant slot"
+msgstr "把这一栏改为复制人栏"

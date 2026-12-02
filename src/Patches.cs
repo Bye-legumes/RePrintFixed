@@ -1,0 +1,355 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using Klei.CustomSettings;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RePrintFixed
+{
+    /// <summary>
+    /// Printing pod (ImmigrantScreen) changes:
+    ///  - every slot can be reshuffled, and duplicant slots keep the vanilla archetype / Standard-vs-Bionic pickers working;
+    ///  - each of the 4 slots can be switched between Duplicant and Care Package in game;
+    ///  - "Reshuffle All" button; the reject button skips the confirmation dialog (same as the original RePrint).
+    /// </summary>
+    internal static class PrintingPod
+    {
+        private static readonly AccessTools.FieldRef<CharacterSelectionController, List<ITelepadDeliverableContainer>> Containers =
+            AccessTools.FieldRefAccess<CharacterSelectionController, List<ITelepadDeliverableContainer>>("containers");
+        private static readonly AccessTools.FieldRef<CharacterSelectionController, List<ITelepadDeliverable>> SelectedDeliverables =
+            AccessTools.FieldRefAccess<CharacterSelectionController, List<ITelepadDeliverable>>("selectedDeliverables");
+        private static readonly AccessTools.FieldRef<CharacterSelectionController, CharacterContainer> ContainerPrefab =
+            AccessTools.FieldRefAccess<CharacterSelectionController, CharacterContainer>("containerPrefab");
+        private static readonly AccessTools.FieldRef<CharacterSelectionController, CarePackageContainer> CarePackagePrefab =
+            AccessTools.FieldRefAccess<CharacterSelectionController, CarePackageContainer>("carePackageContainerPrefab");
+        private static readonly AccessTools.FieldRef<CharacterSelectionController, GameObject> ContainerParent =
+            AccessTools.FieldRefAccess<CharacterSelectionController, GameObject>("containerParent");
+        private static readonly AccessTools.FieldRef<CharacterSelectionController, int> NumberOfDuplicantOptions =
+            AccessTools.FieldRefAccess<CharacterSelectionController, int>("numberOfDuplicantOptions");
+        private static readonly AccessTools.FieldRef<CharacterSelectionController, int> NumberOfCarePackageOptions =
+            AccessTools.FieldRefAccess<CharacterSelectionController, int>("numberOfCarePackageOptions");
+        private static readonly MethodInfo DisableProceedButton =
+            AccessTools.Method(typeof(CharacterSelectionController), "DisableProceedButton");
+
+        private static readonly AccessTools.FieldRef<CharacterContainer, DropDown> ModelDropDown =
+            AccessTools.FieldRefAccess<CharacterContainer, DropDown>("modelDropDown");
+        private static readonly AccessTools.FieldRef<CharacterContainer, DropDown> ArchetypeDropDown =
+            AccessTools.FieldRefAccess<CharacterContainer, DropDown>("archetypeDropDown");
+        private static readonly AccessTools.FieldRef<CarePackageContainer, KButton> CarePackageReshuffleButton =
+            AccessTools.FieldRefAccess<CarePackageContainer, KButton>("reshuffleButton");
+        private static readonly MethodInfo CarePackageReshuffle =
+            AccessTools.Method(typeof(CarePackageContainer), "Reshuffle", new[] { typeof(bool) });
+
+        private const string ToggleButtonName = "RePrintFixed_SlotToggle";
+
+        /// <summary>Text button on the ImmigrantScreen used as the style template for our buttons.</summary>
+        internal static KButton ButtonTemplate;
+
+        internal static bool CarePackagesEnabled()
+        {
+            var setting = CustomGameSettings.Instance?.GetCurrentQualitySetting(CustomGameSettingConfigs.CarePackages);
+            return setting == null || setting.id == "Enabled";
+        }
+
+        /// <summary>Replacement for CharacterSelectionController.InitializeContainers on the printing pod.</summary>
+        internal static void InitializeContainers(ImmigrantScreen screen)
+        {
+            DisableProceedButton?.Invoke(screen, null);
+
+            var list = Containers(screen);
+            if (list != null && list.Count > 0)
+                return;
+
+            // All previous containers were destroyed (proceed / reject); drop their stale handlers like vanilla does.
+            screen.OnReplacedEvent = null;
+            list = new List<ITelepadDeliverableContainer>();
+            Containers(screen) = list;
+            SelectedDeliverables(screen) = new List<ITelepadDeliverable>();
+
+            bool packagesAllowed = CarePackagesEnabled();
+            for (int i = 0; i < SlotLayout.SlotCount; i++)
+            {
+                bool dupe = !packagesAllowed || SlotLayout.IsDupe(i);
+                list.Add(CreateContainer(screen, dupe));
+            }
+            UpdateCounts(screen);
+        }
+
+        /// <summary>Called after ImmigrantScreen.Initialize (which hides the reshuffle controls) to turn them back on.</summary>
+        internal static void EnableReshuffling(ImmigrantScreen screen)
+        {
+            var list = Containers(screen);
+            if (list == null)
+                return;
+            foreach (var c in list)
+            {
+                if (c is CharacterContainer cc && cc != null)
+                    cc.SetReshufflingState(true);
+                else if (c is CarePackageContainer cp && cp != null)
+                    cp.SetReshufflingState(true);
+            }
+        }
+
+        internal static void ReshuffleAll(ImmigrantScreen screen)
+        {
+            // Every container subscribes its own Reshuffle(bool) to this event in SetController.
+            // Duplicant containers keep their chosen model (Standard / Bionic) and archetype.
+            screen.OnReshuffleEvent?.Invoke(false);
+        }
+
+        private static ITelepadDeliverableContainer CreateContainer(ImmigrantScreen screen, bool dupe)
+        {
+            GameObject parent = ContainerParent(screen);
+            if (dupe)
+            {
+                var c = Util.KInstantiateUI<CharacterContainer>(ContainerPrefab(screen).gameObject, parent, true);
+                c.SetController(screen);
+                c.SetReshufflingState(true);
+                FixDropDowns(screen, c);
+                AddToggleButton(screen, c);
+                return c;
+            }
+            else
+            {
+                var p = Util.KInstantiateUI<CarePackageContainer>(CarePackagePrefab(screen).gameObject, parent, true);
+                p.SetController(screen);
+                p.SetReshufflingState(true);
+                // Vanilla never wires the care package reshuffle button; do it here (once per container).
+                KButton reshuffle = CarePackageReshuffleButton(p);
+                if (reshuffle != null)
+                    reshuffle.onClick += () => CarePackageReshuffle.Invoke(p, new object[] { false });
+                AddToggleButton(screen, p);
+                return p;
+            }
+        }
+
+        /// <summary>
+        /// The duplicant card prefab used by the printing pod never expected its dropdowns to be opened
+        /// (vanilla hides them there). Parent the popup lists to the screen itself so they render on top
+        /// and receive clicks.
+        /// </summary>
+        private static void FixDropDowns(ImmigrantScreen screen, CharacterContainer c)
+        {
+            foreach (DropDown dd in new[] { ModelDropDown(c), ArchetypeDropDown(c) })
+            {
+                if (dd == null)
+                    continue;
+                dd.targetDropDownContainer = screen.gameObject;
+                if (dd.scrollRect != null)
+                {
+                    var le = dd.scrollRect.GetComponent<LayoutElement>();
+                    if (le == null)
+                        le = dd.scrollRect.AddComponent<LayoutElement>();
+                    le.ignoreLayout = true;
+                }
+            }
+        }
+
+        private static void AddToggleButton(ImmigrantScreen screen, ITelepadDeliverableContainer container)
+        {
+            if (ButtonTemplate == null || !CarePackagesEnabled())
+                return;
+
+            GameObject host = container.GetGameObject();
+            KButton btn = Util.KInstantiateUI<KButton>(ButtonTemplate.gameObject, host, true);
+            btn.name = ToggleButtonName;
+            btn.ClearOnClick();
+
+            var le = btn.GetComponent<LayoutElement>();
+            if (le == null)
+                le = btn.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+
+            var fitter = btn.GetComponent<ContentSizeFitter>();
+            if (fitter != null)
+                fitter.enabled = false;
+
+            // Sit just above the card, centered.
+            var rt = btn.rectTransform();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 6f);
+            rt.sizeDelta = new Vector2(190f, 34f);
+
+            bool isDupe = container is CharacterContainer;
+            var label = btn.GetComponentInChildren<LocText>();
+            if (label != null)
+                label.text = isDupe ? STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TEXT : STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TEXT;
+            var tooltip = btn.GetComponent<ToolTip>();
+            if (tooltip != null)
+                tooltip.SetSimpleTooltip(isDupe ? STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TOOLTIP : STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TOOLTIP);
+
+            btn.onClick += () => SwapSlot(screen, container);
+        }
+
+        private static void SwapSlot(ImmigrantScreen screen, ITelepadDeliverableContainer old)
+        {
+            var list = Containers(screen);
+            int slot = list?.IndexOf(old) ?? -1;
+            if (slot < 0)
+                return;
+
+            bool wasDupe = old is CharacterContainer;
+            GameObject oldGo = old.GetGameObject();
+            int sibling = oldGo.transform.GetSiblingIndex();
+
+            DeselectIfSelected(screen, old);
+            DetachReplacedHandler(screen, old);
+            RemoveFromStaticList(old);
+
+            var created = CreateContainer(screen, !wasDupe);
+            created.GetGameObject().transform.SetSiblingIndex(sibling);
+            list[slot] = created;
+
+            oldGo.SetActive(false);
+            UnityEngine.Object.Destroy(oldGo);
+
+            SlotLayout.Set(slot, !wasDupe);
+            UpdateCounts(screen);
+        }
+
+        private static void DeselectIfSelected(ImmigrantScreen screen, ITelepadDeliverableContainer c)
+        {
+            ITelepadDeliverable d = null;
+            if (c is CharacterContainer cc)
+                d = cc.Stats;
+            else if (c is CarePackageContainer cp)
+                d = cp.carePackageInstanceData;
+            if (d != null && screen.IsSelected(d))
+                c.DeselectDeliverable();
+        }
+
+        /// <summary>Neither container removes its OnReplacedEvent handler on cleanup; do it so a destroyed card is never called.</summary>
+        private static void DetachReplacedHandler(ImmigrantScreen screen, ITelepadDeliverableContainer c)
+        {
+            if (screen.OnReplacedEvent == null)
+                return;
+            MethodInfo m = AccessTools.Method(c.GetType(), "OnReplacedEvent", new[] { typeof(ITelepadDeliverable) });
+            if (m == null)
+                return;
+            var handler = (Action<ITelepadDeliverable>)Delegate.CreateDelegate(typeof(Action<ITelepadDeliverable>), c, m);
+            screen.OnReplacedEvent = (Action<ITelepadDeliverable>)Delegate.Remove(screen.OnReplacedEvent, handler);
+        }
+
+        /// <summary>Both container types keep a static list used for duplicate checks; drop the card we are about to destroy.</summary>
+        private static void RemoveFromStaticList(ITelepadDeliverableContainer c)
+        {
+            FieldInfo f = AccessTools.Field(c.GetType(), "containers");
+            if (f != null && f.IsStatic && f.GetValue(null) is IList staticList)
+                staticList.Remove(c);
+        }
+
+        private static void UpdateCounts(ImmigrantScreen screen)
+        {
+            int dupes = 0, packages = 0;
+            foreach (var c in Containers(screen))
+            {
+                if (c is CharacterContainer)
+                    dupes++;
+                else
+                    packages++;
+            }
+            NumberOfDuplicantOptions(screen) = dupes;
+            NumberOfCarePackageOptions(screen) = packages;
+        }
+
+        internal static KButton MakeReshuffleAllButton(KButton rejectButton, KButton proceedButton)
+        {
+            KButton btn = Util.KInstantiateUI<KButton>(rejectButton.gameObject, proceedButton.transform.parent.gameObject, true);
+            btn.name = "RePrintFixed_ReshuffleAll";
+            btn.ClearOnClick();
+            btn.transform.SetAsFirstSibling();
+            var label = btn.GetComponentInChildren<LocText>();
+            if (label != null)
+                label.text = STRINGS.UI.IMMIGRANTSCREEN.RESHUFFLEALLBTN.TEXT;
+            KImage image = btn.GetComponent<KImage>();
+            KImage proceedImage = proceedButton.GetComponent<KImage>();
+            if (image != null && proceedImage != null)
+            {
+                image.colorStyleSetting = proceedImage.colorStyleSetting;
+                image.ApplyColorStyleSetting();
+            }
+            return btn;
+        }
+
+        /// <summary>
+        /// DropDown.Update closes the list on any mouse press it thinks is outside the list, using the HUD canvas scale.
+        /// On the printing pod that test can misfire and close the list before the entry's click lands, so the
+        /// Standard/Bionic choice "does nothing". Ask Unity directly whether the press is inside the list.
+        /// </summary>
+        internal static bool IsPressInsideOpenList(DropDown dd)
+        {
+            var screen = ImmigrantScreen.instance;
+            if (screen == null || dd.scrollRect == null || !dd.transform.IsChildOf(screen.transform))
+                return false;
+            var rt = dd.scrollRect.GetComponent<RectTransform>();
+            if (rt == null)
+                return false;
+            Canvas canvas = rt.GetComponentInParent<Canvas>();
+            Camera cam = null;
+            if (canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                cam = canvas.rootCanvas.worldCamera;
+            return RectTransformUtility.RectangleContainsScreenPoint(rt, Input.mousePosition, cam);
+        }
+    }
+
+    [HarmonyPatch(typeof(ImmigrantScreen), "OnPrefabInit")]
+    internal static class ImmigrantScreen_OnPrefabInit_Patch
+    {
+        private static void Postfix(ImmigrantScreen __instance, KButton ___rejectButton, KButton ___proceedButton)
+        {
+            PrintingPod.ButtonTemplate = ___rejectButton;
+            PrintingPod.MakeReshuffleAllButton(___rejectButton, ___proceedButton).onClick += () => PrintingPod.ReshuffleAll(__instance);
+        }
+    }
+
+    /// <summary>Reject skips the "are you sure" dialog (original RePrint behaviour).</summary>
+    [HarmonyPatch(typeof(ImmigrantScreen), "OnSpawn")]
+    internal static class ImmigrantScreen_OnSpawn_Patch
+    {
+        private static void Postfix(ImmigrantScreen __instance)
+        {
+            object confirm = Traverse.Create(__instance).Field("confirmRejectionBtn").Field("onClick").GetValue();
+            Traverse.Create(__instance).Field("rejectButton").Field("onClick").SetValue(confirm);
+        }
+    }
+
+    [HarmonyPatch(typeof(CharacterSelectionController), "InitializeContainers")]
+    internal static class CharacterSelectionController_InitializeContainers_Patch
+    {
+        private static bool Prefix(CharacterSelectionController __instance)
+        {
+            if (!(__instance is ImmigrantScreen screen))
+                return true;
+            PrintingPod.InitializeContainers(screen);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(ImmigrantScreen), "Initialize")]
+    internal static class ImmigrantScreen_Initialize_Patch
+    {
+        private static void Postfix(ImmigrantScreen __instance) => PrintingPod.EnableReshuffling(__instance);
+    }
+
+    [HarmonyPatch(typeof(ImmigrantScreen), nameof(ImmigrantScreen.DebugShuffleOptionsInstant))]
+    internal static class ImmigrantScreen_DebugShuffleOptionsInstant_Patch
+    {
+        private static void Postfix(ImmigrantScreen __instance) => PrintingPod.EnableReshuffling(__instance);
+    }
+
+    [HarmonyPatch(typeof(DropDown), "Update")]
+    internal static class DropDown_Update_Patch
+    {
+        private static bool Prefix(DropDown __instance)
+        {
+            if (__instance.open && Input.GetMouseButtonDown(0) && PrintingPod.IsPressInsideOpenList(__instance))
+                return false;
+            return true;
+        }
+    }
+}

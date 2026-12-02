@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+dist/
+
+# Local machine settings (game path)
+Directory.Build.props.user
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo

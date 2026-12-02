@@ -1,0 +1,29 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: RePrintFixed\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Application: Oxygen Not Included\n"
+"POT Version: 2.0\n"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.RESHUFFLEALLBTN.TEXT"
+msgid "Reshuffle All"
+msgstr "모두 다시 섞기"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TEXT"
+msgid "Switch to Item"
+msgstr "물품으로 전환"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_ITEM.TOOLTIP"
+msgid "Turn this slot into a Care Package slot"
+msgstr "이 칸을 보급품 칸으로 바꿉니다"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TEXT"
+msgid "Switch to Duplicant"
+msgstr "복제체로 전환"
+
+msgctxt "RePrintFixed.STRINGS.UI.IMMIGRANTSCREEN.TOGGLE_TO_DUPE.TOOLTIP"
+msgid "Turn this slot into a Duplicant slot"
+msgstr "이 칸을 복제체 칸으로 바꿉니다"

@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Machine-specific paths. Override any of these in Directory.Build.props.user (git-ignored),
+    or on the command line: dotnet build -p:GameDir="D:\Games\OxygenNotIncluded"
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.props.user"
+          Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.props.user')" />
+
+  <PropertyGroup>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\OxygenNotIncluded</GameDir>
+    <ManagedDir Condition="'$(ManagedDir)' == ''">$(GameDir)\OxygenNotIncluded_Data\Managed</ManagedDir>
+    <!-- Documents\Klei\OxygenNotIncluded\mods\Dev\ is where the game loads locally built mods from. -->
+    <ModDevDir Condition="'$(ModDevDir)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.Personal))\Klei\OxygenNotIncluded\mods\Dev\</ModDevDir>
+  </PropertyGroup>
+</Project>

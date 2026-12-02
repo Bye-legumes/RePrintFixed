@@ -1,0 +1,3 @@
+title: "RePrint Fixed (刷新打印舱 fixed)"
+description: "Reshuffle printing pod options, pick Standard/Bionic per slot, and switch each of the 4 slots between Duplicant and Care Package. Fixed fork of RePrint."
+staticID: "RePrintFixed"
